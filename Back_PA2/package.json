@@ -11,6 +11,7 @@
     "test:integration": "jest --selectProjects integration --runInBand",
     "test:component": "jest --selectProjects component",
     "test:contract": "jest --selectProjects contract",
+    "test:system": "jest --selectProjects system --runInBand",
     "test:all": "jest --runInBand",
     "test:watch": "jest --selectProjects unit --watch",
     "test:coverage": "jest --selectProjects unit component contract --coverage"
