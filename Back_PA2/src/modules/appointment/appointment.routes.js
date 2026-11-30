@@ -1,8 +1,17 @@
 const { Router } = require('express');
 const controller = require('./appointment.controller');
+const reportController = require('./appointment-report.controller');
 const { requireRole } = require('../../shared/middlewares/auth.middleware');
 
 const router = Router();
+
+// Reporte gráfico: cantidad de citas por mes y profesional en un año.
+router.get(
+  '/reports/monthly-by-professional',
+  requireRole('Professional', 'Admin'),
+  reportController.monthlyByProfessional
+);
+router.get('/reports/years', requireRole('Professional', 'Admin'), reportController.availableYears);
 
 // Rutas estáticas o de más de un segmento van antes de '/:id' para que
 // Express no interprete, por ejemplo, "generated" como un id.

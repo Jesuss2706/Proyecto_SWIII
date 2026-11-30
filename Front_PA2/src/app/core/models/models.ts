@@ -223,3 +223,25 @@ export interface SchedulingSettings {
   /** Bloquear fines de semana en el selector de fecha. */
   blockWeekends: boolean;
 }
+
+
+/** Una serie del reporte: un profesional con sus 12 conteos mensuales. */
+export interface MonthlyReportProfessional {
+  codProf: number;
+  name: string;
+  specialityProf: Speciality | null;
+  typeProf: ProfType | null;
+  /** 12 posiciones: enero (0) a diciembre (11). */
+  counts: number[];
+  total: number;
+}
+
+/** GET /appointments/reports/monthly-by-professional?year=YYYY */
+export interface MonthlyAppointmentsReport {
+  year: number;
+  includeCancelled: boolean;
+  total: number;
+  /** 12 posiciones: total de citas de cada mes. */
+  totalsByMonth: number[];
+  professionals: MonthlyReportProfessional[];
+}

@@ -39,6 +39,11 @@
             <a class="nav-link" routerLink="/agenda" routerLinkActive="active" (click)="closeMenu()">Agenda del día</a>
           </li>
         }
+        @if (auth.hasRole('Professional', 'Admin')) {
+          <li class="nav-item">
+            <a class="nav-link" routerLink="/reportes/citas" routerLinkActive="active" (click)="closeMenu()">Reportes</a>
+          </li>
+        }
         @if (auth.hasRole('Admin')) {
           <li class="nav-item">
             <a class="nav-link" routerLink="/configuracion" routerLinkActive="active" (click)="closeMenu()">Configuración</a>

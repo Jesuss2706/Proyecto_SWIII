@@ -59,6 +59,14 @@ export const routes: Routes = [
     title: 'Profesionales — Piedra Azul',
   },
   {
+    // Reporte gráfico de citas por mes y profesional (Figura 6)
+    path: 'reportes/citas',
+    canActivate: [roleGuard('Professional', 'Admin')],
+    loadComponent: () =>
+      import('./pages/reporte-citas/reporte-citas.component').then((m) => m.ReporteCitasComponent),
+    title: 'Reporte de citas — Piedra Azul',
+  },
+  {
     // Admin: alta de agendadores
     path: 'admin/agendadores',
     canActivate: [roleGuard('Admin')],

@@ -1,0 +1,172 @@
+/* ---------- Cifras clave ---------- */
+.pa-metric {
+  background: var(--pa-surface);
+  border: 1px solid var(--pa-line);
+  border-radius: var(--bs-border-radius-lg);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: .15rem;
+  height: 100%;
+}
+
+.pa-metric-value {
+  font-family: "Newsreader", Georgia, serif;
+  font-size: 1.85rem;
+  line-height: 1.1;
+  color: var(--pa-navy-900);
+}
+
+.pa-metric-name {
+  font-size: 1.25rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pa-metric-label { font-size: .78rem; color: var(--pa-muted); }
+
+/* ---------- Títulos ---------- */
+.pa-table-title { font-size: .98rem; font-weight: 600; color: var(--pa-navy-900); }
+.pa-table-sub { font-size: .82rem; color: var(--pa-muted); }
+
+/* ---------- Selector agrupadas / apiladas ---------- */
+.pa-seg {
+  display: inline-flex;
+  padding: .2rem;
+  gap: .2rem;
+  background: var(--pa-bg);
+  border: 1px solid var(--pa-line);
+  border-radius: 999px;
+}
+
+.pa-seg-btn {
+  border: 0;
+  background: transparent;
+  color: var(--pa-muted);
+  font-size: .84rem;
+  font-weight: 600;
+  padding: .35rem .8rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.pa-seg-btn.is-active { background: var(--pa-navy-900); color: #fff; }
+.pa-seg-btn:focus-visible { outline: 2px solid var(--pa-gold); outline-offset: 2px; }
+
+/* ---------- Leyenda ---------- */
+.pa-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .5rem;
+  padding: 0;
+  margin: .5rem 0 .75rem;
+}
+
+.pa-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  border: 1px solid var(--pa-line);
+  background: var(--pa-surface);
+  color: var(--pa-ink);
+  font-size: .82rem;
+  padding: .25rem .65rem;
+  border-radius: 999px;
+  transition: opacity 160ms ease, background-color 160ms ease;
+}
+.pa-legend-item.is-off { opacity: .45; }
+.pa-legend-item.is-off .pa-swatch { background: transparent !important; outline: 1.5px solid var(--pa-muted); }
+.pa-legend-item:focus-visible { outline: 2px solid var(--pa-gold); outline-offset: 2px; }
+.pa-legend-count { color: var(--pa-muted); font-variant-numeric: tabular-nums; }
+
+@media (hover: hover) and (pointer: fine) {
+  .pa-legend-item:hover { background: var(--pa-bg); }
+}
+
+.pa-swatch {
+  display: inline-block;
+  width: .7rem;
+  height: .7rem;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* ---------- Gráfico ---------- */
+.pa-chart { position: relative; }
+.pa-chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+.pa-grid { stroke: var(--pa-line); stroke-width: 1; }
+.pa-baseline { stroke: var(--pa-navy-200); }
+.pa-hover-band { fill: rgba(44, 84, 118, .06); }
+
+.pa-axis-label {
+  font-size: 12px;
+  fill: var(--pa-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pa-axis-label.is-active { fill: var(--pa-navy-900); font-weight: 600; }
+
+/* ---------- Tooltip ---------- */
+.pa-tooltip {
+  position: absolute;
+  top: 0;
+  transform: translateX(12px);
+  min-width: 13rem;
+  max-width: 18rem;
+  background: var(--pa-surface);
+  border: 1px solid var(--pa-line);
+  border-radius: var(--bs-border-radius);
+  box-shadow: 0 6px 20px rgba(19, 36, 52, .12);
+  padding: .55rem .7rem;
+  font-size: .8rem;
+  pointer-events: none;
+  z-index: 2;
+}
+.pa-tooltip.is-right { transform: translateX(calc(-100% - 12px)); }
+
+.pa-tooltip-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--pa-navy-900);
+  font-weight: 600;
+  padding-bottom: .35rem;
+  margin-bottom: .35rem;
+  border-bottom: 1px solid var(--pa-line);
+}
+
+.pa-tooltip-row { display: flex; align-items: center; gap: .45rem; padding: .1rem 0; }
+.pa-tooltip-row.is-zero { color: var(--pa-muted); }
+.pa-tooltip-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-tooltip-val { font-variant-numeric: tabular-nums; font-weight: 600; }
+
+/* ---------- Tabla ---------- */
+.pa-table thead th,
+.pa-table tfoot th,
+.pa-table tfoot td {
+  font-size: .74rem;
+  font-weight: 600;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--pa-muted);
+  background: var(--pa-bg);
+  border-color: var(--pa-line);
+  white-space: nowrap;
+}
+.pa-table tfoot td { color: var(--pa-navy-900); font-size: .85rem; letter-spacing: 0; }
+
+.pa-table td { font-size: .9rem; }
+.pa-num { font-variant-numeric: tabular-nums; }
+.pa-num.is-zero { color: var(--pa-muted); opacity: .6; }
+.pa-num.is-peak { font-weight: 700; color: var(--pa-navy-900); background: var(--pa-gold-100); }
+
+.pa-report-name {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-weight: 500;
+  font-size: .88rem;
+  min-width: 12rem;
+}

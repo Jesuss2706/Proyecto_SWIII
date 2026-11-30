@@ -1,7 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { Appointment, AppointmentRequest, AppointmentStatus, PatientHistory, Slot, Speciality } from '../models';
+import {
+  Appointment,
+  AppointmentRequest,
+  AppointmentStatus,
+  MonthlyAppointmentsReport,
+  PatientHistory,
+  Slot,
+  Speciality,
+} from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class AppointmentService {
@@ -62,6 +70,18 @@ export class AppointmentService {
   /** DELETE /appointments/:id con el motivo en el cuerpo (obligatorio para el paciente). */
   cancel(codApp: number, reason?: string) {
     return this.http.delete<void>(`${this.base}/${codApp}`, { body: { reason: reason ?? '' } });
+  }
+
+  /** Reporte gráfico: cantidad de citas por mes y profesional en el año indicado. */
+  monthlyReport(year: number, includeCancelled = false) {
+    return this.http.get<MonthlyAppointmentsReport>(`${this.base}/reports/monthly-by-professional`, {
+      params: { year: String(year), includeCancelled: String(includeCancelled) },
+    });
+  }
+
+  /** Años que se pueden consultar en el reporte (del más reciente al más antiguo). */
+  reportYears() {
+    return this.http.get<number[]>(`${this.base}/reports/years`);
   }
 
   /** POST /appointments/export?format=csv|json|html con el array de ids en el body. */

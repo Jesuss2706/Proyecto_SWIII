@@ -1,0 +1,242 @@
+<app-hero
+  variant="compact"
+  eyebrow="Reportes"
+  subtitle="Cantidad de citas por mes y por profesional. Elige el año que quieres analizar.">
+  Citas por mes y profesional
+</app-hero>
+
+<section class="pa-section pt-4">
+  <div class="container">
+
+    <!-- ============ Filtros (una sola fila) ============ -->
+    <div class="pa-card p-3 p-lg-4 mb-4">
+      <div class="row g-3 align-items-end">
+        <div class="col-6 col-md-3 col-lg-2">
+          <label class="form-label" for="r-year">Año</label>
+          <select id="r-year" class="form-select"
+                  [ngModel]="year()" (ngModelChange)="onYearChange($event)" name="year"
+                  [disabled]="loading()">
+            @for (y of years(); track y) {
+              <option [ngValue]="y">{{ y }}</option>
+            }
+          </select>
+        </div>
+
+        <div class="col-6 col-md-4 col-lg-3">
+          <span class="form-label d-block">Vista del gráfico</span>
+          <div class="pa-seg" role="group" aria-label="Vista del gráfico">
+            <button type="button" class="pa-seg-btn" [class.is-active]="mode() === 'grouped'"
+                    [attr.aria-pressed]="mode() === 'grouped'" (click)="mode.set('grouped')">
+              <i class="bi bi-bar-chart" aria-hidden="true"></i> Agrupadas
+            </button>
+            <button type="button" class="pa-seg-btn" [class.is-active]="mode() === 'stacked'"
+                    [attr.aria-pressed]="mode() === 'stacked'" (click)="mode.set('stacked')">
+              <i class="bi bi-bar-chart-steps" aria-hidden="true"></i> Apiladas
+            </button>
+          </div>
+        </div>
+
+        <div class="col-12 col-md-5 col-lg-4">
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="r-cancelled"
+                   [ngModel]="includeCancelled()" (ngModelChange)="onIncludeCancelledChange($event)"
+                   name="includeCancelled" [disabled]="loading()">
+            <label class="form-check-label" for="r-cancelled">Incluir citas canceladas</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    @if (error()) {
+      <div class="alert alert-danger d-flex align-items-center gap-2" role="alert">
+        <i class="bi bi-exclamation-triangle" aria-hidden="true"></i>{{ error() }}
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="pa-card p-5 text-center pa-muted">
+        <div class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></div>
+        Generando reporte de {{ year() }}…
+      </div>
+    } @else if (report(); as r) {
+
+      <!-- ============ Cifras clave ============ -->
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+          <div class="pa-metric">
+            <span class="pa-metric-value">{{ metrics().total }}</span>
+            <span class="pa-metric-label">Citas en {{ r.year }}</span>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="pa-metric">
+            <span class="pa-metric-value">{{ metrics().average.toFixed(1) }}</span>
+            <span class="pa-metric-label">Promedio mensual</span>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="pa-metric">
+            <span class="pa-metric-value">
+              {{ metrics().peakMonth >= 0 ? monthsLong[metrics().peakMonth] : '—' }}
+            </span>
+            <span class="pa-metric-label">
+              Mes con más citas@if (metrics().peakMonth >= 0) { ({{ metrics().peakCount }})}
+            </span>
+          </div>
+        </div>
+        <div class="col-6 col-lg-3">
+          <div class="pa-metric">
+            <span class="pa-metric-value pa-metric-name" [title]="metrics().topName ?? ''">
+              {{ metrics().topName ?? '—' }}
+            </span>
+            <span class="pa-metric-label">
+              Profesional con más citas@if (metrics().topName) { ({{ metrics().topCount }})}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      @if (r.total === 0) {
+        <div class="pa-card p-5 text-center">
+          <i class="bi bi-calendar-x fs-2 pa-muted" aria-hidden="true"></i>
+          <p class="mt-2 mb-0 pa-muted">No hay citas registradas en {{ r.year }}.</p>
+        </div>
+      } @else {
+
+        <!-- ============ Gráfico ============ -->
+        <div class="pa-card p-3 p-lg-4 mb-4">
+          <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+            <div>
+              <h2 class="pa-table-title mb-0">Citas por mes y profesional · {{ r.year }}</h2>
+              <p class="pa-table-sub mb-0">
+                {{ r.includeCancelled ? 'Incluye citas canceladas' : 'Sin contar citas canceladas' }}
+              </p>
+            </div>
+            @if (hidden().size > 0) {
+              <button type="button" class="btn btn-link btn-sm p-0" (click)="showAll()">Mostrar todos</button>
+            }
+          </div>
+
+          <!-- Leyenda: también sirve para ocultar/mostrar profesionales -->
+          <ul class="pa-legend" aria-label="Profesionales (clic para ocultar o mostrar)">
+            @for (s of series(); track s.codProf) {
+              <li>
+                <button type="button" class="pa-legend-item" [class.is-off]="isHidden(s.codProf)"
+                        [attr.aria-pressed]="!isHidden(s.codProf)" (click)="toggleSeries(s.codProf)">
+                  <span class="pa-swatch" [style.background]="s.color"></span>
+                  {{ s.name }}
+                  <span class="pa-legend-count">{{ s.total }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+
+          <div class="pa-chart" (mouseleave)="hoverMonth.set(null)">
+            <svg [attr.viewBox]="viewBox" class="pa-chart-svg" role="img"
+                 [attr.aria-label]="'Gráfico de barras de citas por mes y profesional en ' + r.year">
+              <!-- Cuadrícula y eje Y -->
+              @for (t of yTicks(); track t.value) {
+                <line [attr.x1]="plot.left" [attr.x2]="plot.right" [attr.y1]="t.y" [attr.y2]="t.y"
+                      class="pa-grid" [class.pa-baseline]="t.value === 0" />
+                <text [attr.x]="plot.left - 8" [attr.y]="t.y" class="pa-axis-label" text-anchor="end"
+                      dominant-baseline="middle">{{ t.value }}</text>
+              }
+
+              <!-- Resaltado del mes bajo el puntero -->
+              @if (hoverMonth() !== null) {
+                <rect [attr.x]="monthColumns[hoverMonth()!].x" [attr.y]="plot.top"
+                      [attr.width]="monthColumns[hoverMonth()!].w" [attr.height]="plot.bottom - plot.top"
+                      class="pa-hover-band" />
+              }
+
+              <!-- Barras -->
+              @for (b of bars(); track b.key) {
+                <path [attr.d]="b.d" [attr.fill]="b.color" />
+              }
+
+              <!-- Eje X -->
+              @for (label of monthsShort; track $index) {
+                <text [attr.x]="monthCenters[$index]" [attr.y]="plot.bottom + 22" class="pa-axis-label"
+                      [class.is-active]="hoverMonth() === $index" text-anchor="middle">{{ label }}</text>
+              }
+
+              <!-- Zonas de hover (más grandes que las barras) -->
+              @for (col of monthColumns; track $index) {
+                <rect [attr.x]="col.x" [attr.y]="plot.top" [attr.width]="col.w"
+                      [attr.height]="plot.bottom - plot.top + 30" fill="transparent"
+                      (mouseenter)="hoverMonth.set($index)" (click)="hoverMonth.set($index)" />
+              }
+            </svg>
+
+            @if (tooltip(); as tip) {
+              <div class="pa-tooltip" [class.is-right]="tip.alignRight" [style.left.%]="tip.leftPct" role="status">
+                <div class="pa-tooltip-head">
+                  <span>{{ tip.month }} {{ r.year }}</span>
+                  <strong>{{ tip.total }}</strong>
+                </div>
+                @for (row of tip.rows; track row.name) {
+                  <div class="pa-tooltip-row" [class.is-zero]="row.value === 0">
+                    <span class="pa-swatch" [style.background]="row.color"></span>
+                    <span class="pa-tooltip-name">{{ row.name }}</span>
+                    <span class="pa-tooltip-val">{{ row.value }}</span>
+                  </div>
+                }
+              </div>
+            }
+          </div>
+        </div>
+
+        <!-- ============ Tabla de datos ============ -->
+        <div class="pa-card mb-4 overflow-hidden">
+          <div class="p-3 p-lg-4 pb-2">
+            <h2 class="pa-table-title mb-0">Detalle por mes</h2>
+            <p class="pa-table-sub mb-0">Resaltado: el mes con más citas de cada profesional</p>
+          </div>
+          <div class="table-responsive">
+            <table class="table pa-table pa-report-table mb-0 align-middle">
+              <thead>
+                <tr>
+                  <th scope="col">Profesional</th>
+                  @for (m of monthsShort; track $index) {
+                    <th scope="col" class="text-end">{{ m }}</th>
+                  }
+                  <th scope="col" class="text-end">Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (s of visibleSeries(); track s.codProf) {
+                  <tr>
+                    <th scope="row" class="pa-report-name">
+                      <span class="pa-swatch" [style.background]="s.color"></span>
+                      <span>
+                        {{ s.name }}
+                        @if (s.specialityProf) {
+                          <small class="d-block pa-muted">{{ specialityLabels[s.specialityProf] }}</small>
+                        }
+                      </span>
+                    </th>
+                    @for (c of s.counts; track $index) {
+                      <td class="text-end pa-num" [class.is-peak]="isPeak(s, $index)" [class.is-zero]="c === 0">
+                        {{ c }}
+                      </td>
+                    }
+                    <td class="text-end pa-num fw-semibold">{{ s.total }}</td>
+                  </tr>
+                }
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Total</th>
+                  @for (t of visibleTotalsByMonth(); track $index) {
+                    <td class="text-end pa-num">{{ t }}</td>
+                  }
+                  <td class="text-end pa-num">{{ visibleTotal() }}</td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+      }
+    }
+  </div>
+</section>
