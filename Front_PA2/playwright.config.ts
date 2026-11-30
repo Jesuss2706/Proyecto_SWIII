@@ -1,17 +1,27 @@
 import { defineConfig, devices } from '@playwright/test';
+import { defineBddConfig } from 'playwright-bdd';
 
 /**
- * Pruebas end-to-end (E2E) con Playwright.
+ * Pruebas en navegador real con Playwright. Hay dos proyectos:
  *
- * Playwright abre un navegador real y usa la aplicación Angular como lo haría una persona.
- * Antes de las pruebas levanta el front con "npm start" (o reutiliza el que ya tengas corriendo
- * en http://localhost:4200).
+ *  - e2e         e2e/*.spec.ts               flujos técnicos de punta a punta escritos en TypeScript.
+ *  - aceptacion  e2e/aceptacion/*.feature    criterios de aceptación de la historia de usuario en
+ *                                            Gherkin (Dado / Cuando / Entonces). playwright-bdd
+ *                                            convierte cada escenario en una prueba de Playwright.
  *
- * Keycloak y el backend se simulan dentro de cada prueba (ver e2e/support/mock-backend.ts),
- * así que NO hace falta tener levantados Keycloak, el backend ni la base de datos.
+ * Antes de las pruebas se levanta el front con "npm start" (o se reutiliza el que ya esté
+ * corriendo en http://localhost:4200). Keycloak y el backend se simulan dentro de cada prueba
+ * (ver e2e/support/mock-backend.ts): NO hace falta levantar Keycloak, el backend ni la BD.
  */
+
+const aceptacionDir = defineBddConfig({
+  features: 'e2e/aceptacion/*.feature',
+  steps: 'e2e/aceptacion/steps/*.ts',
+  outputDir: '.features-gen',
+  language: 'es',
+});
+
 export default defineConfig({
-  testDir: './e2e',
   timeout: 30_000,
   expect: { timeout: 5_000 },
   fullyParallel: true,
@@ -19,13 +29,18 @@ export default defineConfig({
   reporter: [['list'], ['html', { open: 'never' }]],
 
   use: {
+    ...devices['Desktop Chrome'],
     baseURL: 'http://localhost:4200',
     locale: 'es-CO',
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    launchOptions: { slowMo: process.env['SLOWMO'] ? Number(process.env['SLOWMO']) : 0 },
   },
 
-  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  projects: [
+    { name: 'e2e', testDir: './e2e', testIgnore: '**/aceptacion/**' },
+    { name: 'aceptacion', testDir: aceptacionDir },
+  ],
 
   webServer: {
     command: 'npm start',
