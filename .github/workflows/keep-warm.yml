@@ -1,0 +1,41 @@
+# Mantener despiertos los servicios de Render.
+#
+# En el plan gratis, Render apaga cada servicio después de 15 minutos sin tráfico, y
+# Keycloak tarda varios minutos en volver a arrancar. Ejecuta este workflow a mano
+# (Actions > Mantener servicios despiertos > Run workflow) unos 15 minutos ANTES de
+# una demo o sustentación: los despierta y los mantiene activos el tiempo que elijas.
+#
+# OJO: no lo dejes corriendo todo el tiempo. Las 750 horas gratis de Render al mes
+# son por cuenta y no alcanzan para tener 2 servicios despiertos 24/7.
+
+name: Mantener servicios despiertos
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: 'Minutos que deben quedar despiertos (máx. 300)'
+        type: number
+        default: 90
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 320
+    steps:
+      - name: Despertar y mantener activos
+        env:
+          MINUTES: ${{ inputs.minutes }}
+          URLS: >-
+            ${{ vars.AUTH_URL }}/realms/piedraazul/.well-known/openid-configuration
+            ${{ vars.BACK_URL }}/health
+            ${{ vars.FRONT_URL }}/
+        run: |
+          end=$(( $(date +%s) + MINUTES * 60 ))
+          while [ "$(date +%s)" -lt "$end" ]; do
+            for url in $URLS; do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 120 "$url" || echo "---")
+              echo "$(date +%H:%M:%S)  $code  $url"
+            done
+            sleep 240   # cada 4 minutos (Render los duerme a los 15)
+          done

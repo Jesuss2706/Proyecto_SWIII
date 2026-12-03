@@ -44,3 +44,6 @@ __screenshots__/
 Thumbs.db
 
 /.features-gen
+
+# Generado en el build de producción (scripts/set-env.mjs)
+/public/version.json
