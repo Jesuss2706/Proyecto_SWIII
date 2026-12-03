@@ -3,12 +3,25 @@ require('dotenv').config();
 module.exports = {
   port: process.env.PORT || 3000,
   db: {
+    // En la nube (Neon, Render...) se usa una sola cadena de conexión: DATABASE_URL.
+    // En local se siguen usando las variables DB_* de siempre.
+    url: process.env.DATABASE_URL,
+    // Neon exige SSL. Se activa solo con DB_SSL=true (o si la URL trae sslmode=require).
+    ssl:
+      process.env.DB_SSL === 'true' || /sslmode=require/i.test(process.env.DATABASE_URL || ''),
     host: process.env.DB_HOST,
     port: process.env.DB_PORT,
     name: process.env.DB_NAME,
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
   },
+  // Orígenes permitidos por CORS, separados por coma. Vacío = cualquiera (como antes, para local).
+  corsOrigins: (process.env.CORS_ORIGINS || '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean),
+  // Commit desplegado (Render lo inyecta solo). El pipeline lo usa para verificar el despliegue.
+  version: process.env.RENDER_GIT_COMMIT || process.env.APP_VERSION || 'local',
   keycloak: {
     url: process.env.KEYCLOAK_URL || 'http://localhost:8080',
     realm: process.env.KEYCLOAK_REALM || 'piedraazul',
