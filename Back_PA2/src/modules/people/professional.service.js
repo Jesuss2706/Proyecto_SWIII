@@ -1,22 +1,11 @@
 const Professional = require('./professional.model');
-const UserRef = require('./userRef.model');
-const eventBus = require('../../shared/eventBus');
+const { User, createStaffUser } = require('../auth');
 const { BadRequestError, NotFoundError } = require('../../shared/errors');
 
-function toProfessionalEvent(prof) {
-  const userRef = prof.userRef;
-  return {
-    codProf: prof.codProf,
-    nameProf: userRef ? userRef.nameUser || '' : '',
-    lastNameProf: userRef ? userRef.lastNameUser || '' : '',
-    specialityProf: prof.specialityProf,
-    typeProf: prof.typeProf,
-    arrivalTime: prof.arrivalTime,
-    departureTime: prof.departureTime,
-    attentionInterval: prof.attentionInterval ?? 30,
-    unavailableDays: prof.unavailableDays,
-  };
-}
+// Nunca se debe exponer passUser, securityQuestion ni securityAnswer a través
+// de esta asociación: solo los campos que el front necesita mostrar.
+const USER_PUBLIC_ATTRS = ['codUser', 'cedUser', 'nameUser', 'secondNameUser', 'lastNameUser', 'secondLastNameUser', 'statusUser', 'roleUser'];
+const includeUser = { association: 'user', attributes: USER_PUBLIC_ATTRS };
 
 function assertValidSchedule(arrivalTime, departureTime) {
   if (arrivalTime && departureTime && arrivalTime >= departureTime) {
@@ -25,8 +14,8 @@ function assertValidSchedule(arrivalTime, departureTime) {
 }
 
 async function register(dto) {
-  const userRef = await UserRef.findByPk(dto.codUser);
-  if (!userRef) {
+  const user = await User.findByPk(dto.codUser);
+  if (!user) {
     throw new NotFoundError('No existe un usuario con ese código');
   }
 
@@ -47,34 +36,53 @@ async function register(dto) {
     departureTime: dto.departureTime,
     attentionInterval: dto.attentionInterval,
     unavailableDays: dto.unavailableDays,
+    imageProf: dto.imageProf || null,
     statusProf: 'Active',
   });
-  prof.userRef = userRef;
 
-  eventBus.emit('professional.registered', toProfessionalEvent(prof));
-  return prof;
+  // Releer con el include para no filtrar campos sensibles del User en la respuesta
+  return Professional.findByPk(prof.codProf, { include: includeUser });
+}
+
+// Crea de una vez la cuenta (Keycloak + auth.users, rol Professional) y el perfil profesional.
+// El horario se valida ANTES de crear la cuenta para no dejar cuentas sueltas por un dato malo.
+async function registerWithAccount(dto) {
+  assertValidSchedule(dto.arrivalTime, dto.departureTime);
+
+  const user = await createStaffUser({
+    role: 'Professional',
+    cedUser: dto.cedUser,
+    passUser: dto.passUser,
+    email: dto.email,
+    nameUser: dto.nameUser,
+    secondNameUser: dto.secondNameUser,
+    lastNameUser: dto.lastNameUser,
+    secondLastNameUser: dto.secondLastNameUser,
+  });
+
+  return register({ ...dto, codUser: user.codUser });
 }
 
 async function findAll() {
-  return Professional.findAll({ include: 'userRef' });
+  return Professional.findAll({ include: includeUser });
 }
 
 async function findByCodUser(codUser) {
-  const userRef = await UserRef.findByPk(codUser);
-  if (!userRef) throw new NotFoundError(`Usuario no encontrado: ${codUser}`);
-  return Professional.findOne({ where: { codUser }, include: 'userRef' });
+  const user = await User.findByPk(codUser);
+  if (!user) throw new NotFoundError(`Usuario no encontrado: ${codUser}`);
+  return Professional.findOne({ where: { codUser }, include: includeUser });
 }
 
 async function findBySpeciality(speciality) {
-  return Professional.findAll({ where: { specialityProf: speciality }, include: 'userRef' });
+  return Professional.findAll({ where: { specialityProf: speciality }, include: includeUser });
 }
 
 async function findByCodProf(codProf) {
-  return Professional.findByPk(codProf, { include: 'userRef' });
+  return Professional.findByPk(codProf, { include: includeUser });
 }
 
 async function update(id, dto) {
-  const prof = await Professional.findByPk(id, { include: 'userRef' });
+  const prof = await Professional.findByPk(id, { include: includeUser });
   if (!prof) throw new NotFoundError('Profesional no encontrado');
 
   if (dto.genProf != null) prof.genProf = dto.genProf;
@@ -88,9 +96,9 @@ async function update(id, dto) {
 
   if (dto.attentionInterval != null) prof.attentionInterval = dto.attentionInterval;
   if (dto.unavailableDays != null) prof.unavailableDays = dto.unavailableDays;
+  if (dto.imageProf !== undefined) prof.imageProf = dto.imageProf || null;
 
   await prof.save();
-  eventBus.emit('professional.updated', toProfessionalEvent(prof));
   return prof;
 }
 
@@ -103,6 +111,7 @@ async function deactivate(id) {
 
 module.exports = {
   register,
+  registerWithAccount,
   findAll,
   findByCodUser,
   findBySpeciality,

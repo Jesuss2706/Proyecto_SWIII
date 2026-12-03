@@ -3,7 +3,7 @@ const sequelize = require('../../config/db');
 
 // Roles y estados replicados de RoleUserEnum / StatusUserEnum del auth-service original
 const ROLES = ['Professional', 'Admin', 'Patient', 'Scheduler'];
-const STATUSES = ['Active', 'Inactive'];
+const STATUSER = ['Active', 'Inactive'];
 
 const User = sequelize.define(
   'User',
@@ -18,10 +18,8 @@ const User = sequelize.define(
       allowNull: false,
       unique: true,
     },
-    passUser: {
-      type: DataTypes.STRING,
-      allowNull: false,
-    },
+    // Ya no se usan: la contraseña vive en Keycloak. Se dejan opcionales para no romper filas viejas.
+    passUser: DataTypes.STRING,
     nameUser: {
       type: DataTypes.STRING,
       allowNull: false,
@@ -33,7 +31,7 @@ const User = sequelize.define(
     },
     secondLastNameUser: DataTypes.STRING,
     statusUser: {
-      type: DataTypes.ENUM(...STATUSES),
+      type: DataTypes.ENUM(...STATUSER),
       allowNull: false,
       defaultValue: 'Active',
     },
@@ -41,14 +39,8 @@ const User = sequelize.define(
       type: DataTypes.ENUM(...ROLES),
       allowNull: false,
     },
-    securityQuestion: {
-      type: DataTypes.STRING,
-      allowNull: false,
-    },
-    securityAnswer: {
-      type: DataTypes.STRING,
-      allowNull: false,
-    },
+    securityQuestion: DataTypes.STRING,
+    securityAnswer: DataTypes.STRING,
   },
   {
     tableName: 'users',
@@ -58,6 +50,6 @@ const User = sequelize.define(
 );
 
 User.ROLES = ROLES;
-User.STATUSES = STATUSES;
+User.STATUSER = STATUSER;
 
 module.exports = User;

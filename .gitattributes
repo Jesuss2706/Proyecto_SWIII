@@ -1,0 +1,6 @@
+# Los scripts y Dockerfiles se ejecutan en Linux (GitHub Actions / Render):
+# siempre con saltos de línea LF, aunque se editen en Windows.
+*.sh        text eol=lf
+Dockerfile  text eol=lf
+*.yml       text eol=lf
+*.yaml      text eol=lf

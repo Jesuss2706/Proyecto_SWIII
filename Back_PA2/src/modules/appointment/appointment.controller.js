@@ -55,6 +55,18 @@ async function findByCodPatient(req, res, next) {
   }
 }
 
+async function findHistoryByPatientCedula(req, res, next) {
+  try {
+    const { idPatient } = req.params;
+    if (!/^\d{6,12}$/.test(idPatient)) {
+      throw new BadRequestError('La cédula debe tener entre 6 y 12 dígitos, sin puntos.');
+    }
+    res.json(await appointmentService.findHistoryByPatientCedula(idPatient));
+  } catch (err) {
+    next(err);
+  }
+}
+
 async function findByStatus(req, res, next) {
   try {
     sendListOrNoContent(res, await appointmentService.findByStatus(req.params.status));
@@ -130,7 +142,7 @@ async function create(req, res, next) {
     const errors = required(req.body, ['codProf', 'codPatient', 'dateApp', 'timeApp']);
     if (errors.length) throw new BadRequestError(errors.join(', '));
 
-    const appointment = await appointmentService.create(req.body);
+    const appointment = await appointmentService.create(req.body, req.user);
     res.status(201).location(`/api/appointments/${appointment.codApp}`).json(appointment);
   } catch (err) {
     next(err);
@@ -164,7 +176,7 @@ async function updateStatus(req, res, next) {
 
 async function cancel(req, res, next) {
   try {
-    const cancelled = await appointmentService.cancel(req.params.id);
+    const cancelled = await appointmentService.cancel(req.params.id, req.user, req.body?.reason);
     if (!cancelled) {
       return res.status(404).json({ error: `No se encontró la cita con id: ${req.params.id}` });
     }
@@ -180,6 +192,7 @@ module.exports = {
   findById,
   findByCodProf,
   findByCodPatient,
+  findHistoryByPatientCedula,
   findByStatus,
   findByCodProfAndDate,
   findByDate,

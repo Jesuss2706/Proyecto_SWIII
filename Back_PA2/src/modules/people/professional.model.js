@@ -1,6 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('../../config/db');
-const UserRef = require('./userRef.model');
+const { User } = require('../auth');
 const { SPECIALITIES, STATUSES, TYPES } = require('./people.enums');
 
 const Professional = sequelize.define(
@@ -48,6 +48,12 @@ const Professional = sequelize.define(
     },
     // Ej: "MONDAY,WEDNESDAY" — igual que el original, se parsea en el servicio
     unavailableDays: DataTypes.STRING,
+    // URL de la foto del profesional (opcional). Si es null/vacío, el front
+    // muestra un avatar por defecto en su lugar.
+    imageProf: {
+      type: DataTypes.STRING,
+      allowNull: true,
+    },
   },
   {
     tableName: 'professionals',
@@ -56,6 +62,8 @@ const Professional = sequelize.define(
   }
 );
 
-Professional.belongsTo(UserRef, { foreignKey: 'codUser', targetKey: 'codUser', as: 'userRef' });
+// Asociación directa: un profesional pertenece a un usuario de auth.
+// Al vivir en la misma BD, Sequelize puede resolver el JOIN entre schemas sin problema.
+Professional.belongsTo(User, { foreignKey: 'codUser', targetKey: 'codUser', as: 'user' });
 
 module.exports = Professional;
