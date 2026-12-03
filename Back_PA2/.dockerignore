@@ -1,0 +1,6 @@
+node_modules
+coverage
+tests
+src/**/__tests__
+.env
+*.log

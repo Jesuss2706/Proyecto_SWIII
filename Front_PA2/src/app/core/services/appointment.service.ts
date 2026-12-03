@@ -1,7 +1,15 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { environment } from '../../../environments/environment';
-import { Appointment, AppointmentRequest, AppointmentStatus, Slot, Speciality } from '../models';
+import {
+  Appointment,
+  AppointmentRequest,
+  AppointmentStatus,
+  MonthlyAppointmentsReport,
+  PatientHistory,
+  Slot,
+  Speciality,
+} from '../models';
 
 @Injectable({ providedIn: 'root' })
 export class AppointmentService {
@@ -22,6 +30,11 @@ export class AppointmentService {
 
   findByPatient(codPatient: number) {
     return this.http.get<Appointment[]>(`${this.base}/patient/${codPatient}`);
+  }
+
+  /** Historial completo de un paciente a partir de su cédula (solo personal de la clínica). */
+  findHistoryByPatientCedula(idPatient: string) {
+    return this.http.get<PatientHistory>(`${this.base}/patient/cedula/${idPatient}`);
   }
 
   findByStatus(status: AppointmentStatus) {
@@ -54,8 +67,21 @@ export class AppointmentService {
     return this.http.put<Appointment>(`${this.base}/${codApp}/status`, { statusApp });
   }
 
-  cancel(codApp: number) {
-    return this.http.delete<void>(`${this.base}/${codApp}`);
+  /** DELETE /appointments/:id con el motivo en el cuerpo (obligatorio para el paciente). */
+  cancel(codApp: number, reason?: string) {
+    return this.http.delete<void>(`${this.base}/${codApp}`, { body: { reason: reason ?? '' } });
+  }
+
+  /** Reporte gráfico: cantidad de citas por mes y profesional en el año indicado. */
+  monthlyReport(year: number, includeCancelled = false) {
+    return this.http.get<MonthlyAppointmentsReport>(`${this.base}/reports/monthly-by-professional`, {
+      params: { year: String(year), includeCancelled: String(includeCancelled) },
+    });
+  }
+
+  /** Años que se pueden consultar en el reporte (del más reciente al más antiguo). */
+  reportYears() {
+    return this.http.get<number[]>(`${this.base}/reports/years`);
   }
 
   /** POST /appointments/export?format=csv|json|html con el array de ids en el body. */

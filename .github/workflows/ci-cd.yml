@@ -1,0 +1,255 @@
+# Pipeline de CI/CD del sistema de citas Piedra Azul
+#
+#  CI (en cada push y pull request):
+#    1. backend   -> pruebas unitarias, de componente y de contrato (con cobertura),
+#                    de integración y de sistema contra un PostgreSQL real
+#    2. frontend  -> pruebas unitarias (Vitest), build de producción,
+#                    pruebas e2e y de aceptación (Gherkin) con Playwright
+#    3. docker    -> construye las imágenes del backend y de Keycloak y las arranca
+#                    para comprobar que funcionan (prueba de humo de contenedores)
+#
+#  CD (solo en push a main y si TODO lo anterior pasó):
+#    4. deploy    -> dispara el despliegue en Render (deploy hooks) de lo que cambió
+#                    y verifica en la nube que la versión nueva quedó en línea
+
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      deploy_all:
+        description: 'Desplegar los 3 servicios aunque no hayan cambiado'
+        type: boolean
+        default: false
+
+# Si llegan dos push seguidos, se cancela la ejecución vieja
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '22'
+
+jobs:
+  # ------------------------------------------------------------------ ¿Qué cambió?
+  changes:
+    name: Detectar cambios
+    runs-on: ubuntu-latest
+    outputs:
+      back: ${{ steps.filter.outputs.back }}
+      front: ${{ steps.filter.outputs.front }}
+      auth: ${{ steps.filter.outputs.auth }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            back:
+              - 'Back_PA2/**'
+            front:
+              - 'Front_PA2/**'
+            auth:
+              - 'keycloak/**'
+              - 'keycloak-export/**'
+
+  # ------------------------------------------------------------------ CI: backend
+  backend:
+    name: Backend - pruebas
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Back_PA2
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: piedra_azul_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      # Las pruebas de integración y sistema usan este Postgres (ver tests/helpers/test-db.js)
+      TEST_DB_NAME: piedra_azul_test
+      TEST_DB_HOST: localhost
+      TEST_DB_PORT: '5432'
+      TEST_DB_USER: postgres
+      TEST_DB_PASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: Back_PA2/package-lock.json
+      - run: npm ci
+
+      - name: Pruebas unitarias, de componente y de contrato (con cobertura)
+        run: npm run test:coverage
+
+      - name: Pruebas de integración (servicios + PostgreSQL)
+        run: npm run test:integration
+
+      - name: Pruebas de sistema (API por HTTP + PostgreSQL)
+        run: npm run test:system
+
+      - name: Guardar reporte de cobertura
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-coverage
+          path: Back_PA2/coverage/
+          if-no-files-found: ignore
+
+  # ------------------------------------------------------------------ CI: frontend
+  frontend:
+    name: Frontend - pruebas y build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: Front_PA2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: Front_PA2/package-lock.json
+      - run: npm ci
+
+      - name: Pruebas unitarias (Vitest)
+        run: npm run test:ci
+
+      - name: Build de producción
+        run: npm run build
+
+      - name: Instalar navegador de Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Pruebas e2e y de aceptación (Playwright + Gherkin)
+        run: npm run e2e
+        env:
+          CI: 'true'
+
+      - name: Guardar reporte de Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: Front_PA2/playwright-report/
+          if-no-files-found: ignore
+
+  # ------------------------------------------------------------------ CI: contenedores
+  docker:
+    name: Imágenes Docker - build y prueba de humo
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: piedra_azul
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build imagen del backend
+        run: docker build -t piedraazul-back ./Back_PA2
+
+      - name: Build imagen de Keycloak
+        run: docker build -t piedraazul-auth -f keycloak/Dockerfile .
+
+      - name: Arrancar backend y probar /health
+        run: |
+          docker run -d --name back --network host \
+            -e PORT=3000 \
+            -e APP_VERSION=${{ github.sha }} \
+            -e DATABASE_URL=postgresql://postgres:postgres@localhost:5432/piedra_azul \
+            piedraazul-back
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/health; then echo; exit 0; fi
+            sleep 2
+          done
+          docker logs back; exit 1
+
+      - name: Arrancar Keycloak (importa el realm) y probar login del backend
+        run: |
+          PGPASSWORD=postgres psql -h localhost -U postgres -c 'CREATE DATABASE keycloak;'
+          docker run -d --name auth --network host \
+            -e KC_DB_URL=jdbc:postgresql://localhost:5432/keycloak \
+            -e KC_DB_USERNAME=postgres -e KC_DB_PASSWORD=postgres \
+            -e KC_BACKEND_CLIENT_SECRET=secret-de-prueba-ci \
+            -e FRONT_URL=https://front.example.com \
+            piedraazul-auth
+          URL=http://localhost:8080/realms/piedraazul
+          for i in $(seq 1 60); do
+            curl -fsS -o /dev/null $URL/.well-known/openid-configuration && break
+            sleep 3
+          done
+          curl -fsS -o /dev/null $URL/.well-known/openid-configuration || { docker logs auth; exit 1; }
+          # El cliente del backend debe autenticarse con el secret inyectado por variable
+          code=$(curl -s -o /dev/null -w '%{http_code}' $URL/protocol/openid-connect/token \
+            -d grant_type=client_credentials -d client_id=piedraazul-backend \
+            -d client_secret=secret-de-prueba-ci)
+          echo "client_credentials -> HTTP $code"
+          [ "$code" = "200" ] || { docker logs auth; exit 1; }
+
+  # ------------------------------------------------------------------ CD: despliegue
+  deploy:
+    name: Desplegar en Render
+    needs: [changes, backend, frontend, docker]
+    # DEPLOY_ENABLED es una variable del repo: se pone en true cuando Render ya está configurado
+    if: >-
+      github.event_name != 'pull_request' &&
+      github.ref == 'refs/heads/main' &&
+      vars.DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: produccion
+      url: ${{ vars.FRONT_URL }}
+    env:
+      DEPLOY_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.deploy_all }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # Orden: Keycloak -> backend -> frontend (cada uno depende del anterior)
+      - name: Desplegar Keycloak
+        if: needs.changes.outputs.auth == 'true' || env.DEPLOY_ALL == 'true'
+        run: bash .github/scripts/render-deploy.sh auth
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_AUTH }}
+          CHECK_URL: ${{ vars.AUTH_URL }}/realms/piedraazul/.well-known/openid-configuration
+
+      - name: Desplegar backend
+        if: needs.changes.outputs.back == 'true' || env.DEPLOY_ALL == 'true'
+        run: bash .github/scripts/render-deploy.sh back
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_BACK }}
+          CHECK_URL: ${{ vars.BACK_URL }}/health
+          EXPECTED_VERSION: ${{ github.sha }}
+
+      - name: Desplegar frontend
+        if: needs.changes.outputs.front == 'true' || env.DEPLOY_ALL == 'true'
+        run: bash .github/scripts/render-deploy.sh front
+        env:
+          DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_FRONT }}
+          CHECK_URL: ${{ vars.FRONT_URL }}/version.json
+          EXPECTED_VERSION: ${{ github.sha }}
+
+      - name: Prueba de humo del sistema desplegado
+        run: bash .github/scripts/smoke-test.sh
+        env:
+          FRONT_URL: ${{ vars.FRONT_URL }}
+          BACK_URL: ${{ vars.BACK_URL }}
+          AUTH_URL: ${{ vars.AUTH_URL }}

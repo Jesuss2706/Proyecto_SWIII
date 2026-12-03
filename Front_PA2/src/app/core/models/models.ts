@@ -59,15 +59,43 @@ export interface LoginResponse {
 export interface RegisterRequest {
   cedUser: number;
   passUser: string;
+  email: string;
   nameUser: string;
   secondNameUser?: string;
   lastNameUser: string;
   secondLastNameUser?: string;
-  roleUser: UserRole;
-  securityQuestion: string;
-  securityAnswer: string;
 }
 
+export interface NewProfessionalRequest {
+  cedUser: number;
+  passUser: string;
+  email: string;
+  nameUser: string;
+  secondNameUser?: string;
+  lastNameUser: string;
+  secondLastNameUser?: string;
+  genProf: string;
+  phoneProf?: string;
+  typeProf: ProfType;
+  specialityProf: Speciality;
+  /** 'HH:mm:ss' */
+  arrivalTime: string;
+  departureTime: string;
+  attentionInterval: number;
+  /** 'MONDAY,SUNDAY' — días en los que NO atiende */
+  unavailableDays: string;
+  imageProf?: string;
+}
+
+export interface NewSchedulerRequest {
+  cedUser: number;
+  passUser: string;
+  email: string;
+  nameUser: string;
+  secondNameUser?: string;
+  lastNameUser: string;
+  secondLastNameUser?: string;
+}
 export interface Patient {
   codPatient: number;
   idPatient: number;
@@ -148,6 +176,22 @@ export interface Appointment {
   timeApp: string;
   descApp?: string | null;
   statusApp: AppointmentStatus;
+  /** Justificación que dejó quien canceló la cita. */
+  cancelReason?: string | null;
+  cancelledAt?: string | null;
+}
+
+/** Cita del historial de un paciente, con los datos del profesional ya resueltos. */
+export interface HistoryAppointment extends Appointment {
+  professionalName: string;
+  specialityProf: Speciality | null;
+  typeProf: ProfType | null;
+}
+
+/** GET /appointments/patient/cedula/:idPatient */
+export interface PatientHistory {
+  patient: Pick<Patient, 'codPatient' | 'idPatient' | 'namePatient' | 'lastNamePatient' | 'phonePatient' | 'genderPatient'>;
+  appointments: HistoryAppointment[];
 }
 
 export interface AppointmentRequest {
@@ -178,4 +222,26 @@ export interface SchedulingSettings {
   bookingWindowWeeks: number;
   /** Bloquear fines de semana en el selector de fecha. */
   blockWeekends: boolean;
+}
+
+
+/** Una serie del reporte: un profesional con sus 12 conteos mensuales. */
+export interface MonthlyReportProfessional {
+  codProf: number;
+  name: string;
+  specialityProf: Speciality | null;
+  typeProf: ProfType | null;
+  /** 12 posiciones: enero (0) a diciembre (11). */
+  counts: number[];
+  total: number;
+}
+
+/** GET /appointments/reports/monthly-by-professional?year=YYYY */
+export interface MonthlyAppointmentsReport {
+  year: number;
+  includeCancelled: boolean;
+  total: number;
+  /** 12 posiciones: total de citas de cada mes. */
+  totalsByMonth: number[];
+  professionals: MonthlyReportProfessional[];
 }

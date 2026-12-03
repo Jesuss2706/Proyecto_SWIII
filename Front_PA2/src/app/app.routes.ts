@@ -48,5 +48,33 @@ export const routes: Routes = [
       import('./pages/admin-config/admin-config.component').then((m) => m.AdminConfigComponent),
     title: 'Configuración — Piedra Azul',
   },
+    {
+    // Admin: alta de profesionales
+    path: 'admin/profesionales',
+    canActivate: [roleGuard('Admin')],
+    loadComponent: () =>
+      import('./pages/admin-profesionales/admin-profesionales.component').then(
+        (m) => m.AdminProfesionalesComponent,
+      ),
+    title: 'Profesionales — Piedra Azul',
+  },
+  {
+    // Reporte gráfico de citas por mes y profesional (Figura 6)
+    path: 'reportes/citas',
+    canActivate: [roleGuard('Professional', 'Admin')],
+    loadComponent: () =>
+      import('./pages/reporte-citas/reporte-citas.component').then((m) => m.ReporteCitasComponent),
+    title: 'Reporte de citas — Piedra Azul',
+  },
+  {
+    // Admin: alta de agendadores
+    path: 'admin/agendadores',
+    canActivate: [roleGuard('Admin')],
+    loadComponent: () =>
+      import('./pages/admin-agendadores/admin-agendadores.component').then(
+        (m) => m.AdminAgendadoresComponent,
+      ),
+    title: 'Agendadores — Piedra Azul',
+  },
   { path: '**', redirectTo: '' },
 ];
