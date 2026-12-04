@@ -245,3 +245,66 @@ export interface MonthlyAppointmentsReport {
   totalsByMonth: number[];
   professionals: MonthlyReportProfessional[];
 }
+
+
+/* ======================================================================
+ * Monitoreo (GET /monitoring/overview y /monitoring/login-events)
+ * ==================================================================== */
+
+export type DependencyStatus = 'up' | 'down';
+
+export interface DependencyCheck {
+  status: DependencyStatus;
+  latencyMs: number;
+  error?: string;
+}
+
+/** Respuesta de /health/ready (también viene dentro de overview.health). */
+export interface HealthReport {
+  status: 'ok' | 'error';
+  version: string;
+  timestamp: string;
+  checks: Record<string, DependencyCheck>;
+  process: {
+    uptimeSeconds: number;
+    startedAt: string;
+    memoryMb: { rss: number; heapUsed: number; heapTotal: number };
+    loadAverage: number[];
+    node: string;
+  };
+}
+
+export interface MonitoringOverview {
+  health: HealthReport;
+  /** Peticiones atendidas desde que arrancó el backend, por clase de código HTTP. */
+  http: { total: number; '2xx': number; '3xx': number; '4xx': number; '5xx': number };
+  /** Accesos rechazados por el middleware de autenticación, por motivo. */
+  authRejections: Record<string, number>;
+}
+
+export interface LoginEvent {
+  time: string;
+  type: string;
+  username: string | null;
+  userId: string | null;
+  clientId: string | null;
+  ipAddress: string | null;
+  error: string | null;
+}
+
+export interface LoginEventsReport {
+  days: number;
+  from: string;
+  summary: {
+    logins: number;
+    loginErrors: number;
+    logouts: number;
+    registers: number;
+    uniqueUsers: number;
+    failureRate: number;
+    countsByType: Record<string, number>;
+    topFailedUsers: { username: string; count: number }[];
+    byDay: { date: string; logins: number; errors: number }[];
+  };
+  events: LoginEvent[];
+}

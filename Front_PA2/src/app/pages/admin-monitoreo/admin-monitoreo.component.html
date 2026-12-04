@@ -1,0 +1,212 @@
+<app-hero
+  variant="compact"
+  eyebrow="Administración"
+  subtitle="Estado de salud del backend, accesos rechazados y actividad del login centralizado (Keycloak).">
+  Monitoreo
+</app-hero>
+
+<section class="pa-section pt-4">
+  <div class="container">
+
+    <!-- ===================== 1. Estado de salud ===================== -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <h2 class="pa-panel-title mb-0">Estado del sistema</h2>
+      <div class="d-flex align-items-center gap-2 small pa-muted">
+        @if (lastUpdate()) {
+          <span>Actualizado {{ lastUpdate() | date: 'HH:mm:ss' }} · cada 30 s</span>
+        }
+        <button type="button" class="btn btn-pa-outline btn-sm" (click)="refreshOverview()">
+          <i class="bi bi-arrow-clockwise me-1"></i>Actualizar
+        </button>
+      </div>
+    </div>
+
+    @if (overviewError(); as err) {
+      <div class="alert alert-danger d-flex align-items-center gap-2" role="alert" data-testid="backend-down">
+        <i class="bi bi-exclamation-octagon-fill"></i>
+        <span><strong>El backend no responde.</strong> {{ err }}</span>
+      </div>
+    }
+
+    @if (overview(); as o) {
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-4">
+          <div class="pa-card p-4 h-100">
+            <div class="pa-status" [class.is-ok]="o.health.status === 'ok'" data-testid="global-status">
+              <span class="pa-dot"></span>
+              {{ o.health.status === 'ok' ? 'Operativo' : 'Degradado' }}
+            </div>
+            <dl class="pa-kv mt-3 mb-0">
+              <dt>Versión</dt><dd><code>{{ o.health.version.slice(0, 7) }}</code></dd>
+              <dt>Activo hace</dt><dd>{{ uptime(o.health.process.uptimeSeconds) }}</dd>
+              <dt>Memoria</dt><dd>{{ o.health.process.memoryMb.rss }} MB</dd>
+              <dt>Node</dt><dd>{{ o.health.process.node }}</dd>
+            </dl>
+          </div>
+        </div>
+
+        <div class="col-12 col-lg-8">
+          <div class="pa-card p-4 h-100">
+            <h3 class="pa-table-title mb-3">Dependencias</h3>
+            <ul class="list-unstyled mb-0 d-grid gap-2">
+              @for (d of dependencies(); track d.name) {
+                <li class="pa-dep" [attr.data-testid]="'dep-' + d.name">
+                  <span class="pa-status" [class.is-ok]="d.status === 'up'">
+                    <span class="pa-dot"></span>{{ d.status === 'up' ? 'Arriba' : 'Caída' }}
+                  </span>
+                  <span class="flex-grow-1">{{ d.label }}</span>
+                  <span class="small pa-muted">{{ d.latencyMs }} ms</span>
+                  @if (d.error) {
+                    <span class="w-100 small text-danger">{{ d.error }}</span>
+                  }
+                </li>
+              }
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-5">
+        <div class="col-6 col-md-3">
+          <div class="pa-metric"><span class="pa-metric-value">{{ o.http.total | number }}</span>
+            <span class="pa-metric-label">Peticiones atendidas</span></div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="pa-metric"><span class="pa-metric-value">{{ o.http['4xx'] | number }}</span>
+            <span class="pa-metric-label">Errores del cliente (4xx)</span></div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="pa-metric" [class.is-alert]="o.http['5xx'] > 0">
+            <span class="pa-metric-value" data-testid="errors-5xx">{{ o.http['5xx'] | number }}</span>
+            <span class="pa-metric-label">Errores del servidor (5xx)</span></div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="pa-metric"><span class="pa-metric-value">{{ totalRejections() | number }}</span>
+            <span class="pa-metric-label">Accesos rechazados</span></div>
+        </div>
+        @if (rejections().length) {
+          <div class="col-12">
+            <div class="d-flex flex-wrap gap-2 small">
+              @for (r of rejections(); track r.reason) {
+                <span class="pa-chip">{{ r.label }}: <strong>{{ r.count }}</strong></span>
+              }
+            </div>
+          </div>
+        }
+        <div class="col-12 small pa-muted">Contadores desde el último arranque del backend.</div>
+      </div>
+    }
+
+    <!-- ===================== 2. Login centralizado ===================== -->
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+      <h2 class="pa-panel-title mb-0">Login centralizado (Keycloak)</h2>
+      <div class="btn-group btn-group-sm" role="group" aria-label="Periodo">
+        @for (d of [1, 7, 30]; track d) {
+          <button type="button" class="btn" [class.btn-pa]="days() === d" [class.btn-pa-outline]="days() !== d"
+                  (click)="setDays(d)">{{ d === 1 ? 'Hoy' : d + ' días' }}</button>
+        }
+      </div>
+    </div>
+
+    @if (eventsError(); as err) {
+      <div class="alert alert-warning small" role="alert" data-testid="events-error">{{ err }}</div>
+    }
+
+    @if (eventsLoading()) {
+      <p class="pa-muted">Cargando eventos…</p>
+    } @else if (report(); as r) {
+      <div class="row g-3 mb-4">
+        <div class="col-6 col-md-3">
+          <div class="pa-metric"><span class="pa-metric-value" data-testid="logins">{{ r.summary.logins }}</span>
+            <span class="pa-metric-label">Inicios de sesión</span></div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="pa-metric" [class.is-alert]="r.summary.loginErrors > 0">
+            <span class="pa-metric-value" data-testid="login-errors">{{ r.summary.loginErrors }}</span>
+            <span class="pa-metric-label">Logins fallidos ({{ r.summary.failureRate | percent: '1.0-1' }})</span></div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="pa-metric"><span class="pa-metric-value">{{ r.summary.uniqueUsers }}</span>
+            <span class="pa-metric-label">Usuarios distintos</span></div>
+        </div>
+        <div class="col-6 col-md-3">
+          <div class="pa-metric"><span class="pa-metric-value">{{ r.summary.registers }}</span>
+            <span class="pa-metric-label">Registros nuevos</span></div>
+        </div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-12 col-lg-8">
+          <div class="pa-card p-4 h-100">
+            <h3 class="pa-table-title">Actividad por día</h3>
+            <p class="pa-table-sub mb-3">
+              <span class="pa-legend is-ok"></span>Logins
+              <span class="pa-legend is-err ms-3"></span>Errores
+            </p>
+            @if (r.summary.byDay.length) {
+              <div class="pa-bars">
+                @for (d of r.summary.byDay; track d.date) {
+                  <div class="pa-bar-col" [title]="d.date + ': ' + d.logins + ' logins, ' + d.errors + ' errores'">
+                    <div class="pa-bar-stack">
+                      <div class="pa-bar is-err" [style.height.%]="barHeight(d.errors)"></div>
+                      <div class="pa-bar is-ok" [style.height.%]="barHeight(d.logins)"></div>
+                    </div>
+                    <span class="pa-bar-label">{{ d.date.slice(5) }}</span>
+                  </div>
+                }
+              </div>
+            } @else {
+              <p class="pa-muted small mb-0">Sin actividad en el periodo.</p>
+            }
+          </div>
+        </div>
+        <div class="col-12 col-lg-4">
+          <div class="pa-card p-4 h-100">
+            <h3 class="pa-table-title">Más intentos fallidos</h3>
+            <p class="pa-table-sub mb-3">Posibles contraseñas olvidadas o ataques de fuerza bruta.</p>
+            @if (r.summary.topFailedUsers.length) {
+              <ol class="mb-0 ps-3 small" data-testid="top-failed">
+                @for (u of r.summary.topFailedUsers; track u.username) {
+                  <li><strong>{{ u.username }}</strong> — {{ u.count }} {{ u.count === 1 ? 'intento' : 'intentos' }}</li>
+                }
+              </ol>
+            } @else {
+              <p class="pa-muted small mb-0">Ninguno 🎉</p>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="pa-card p-4">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+          <h3 class="pa-table-title mb-0">Últimos eventos</h3>
+          <div class="form-check form-switch small mb-0">
+            <input class="form-check-input" type="checkbox" id="only-errors"
+                   [checked]="onlyErrors()" (change)="onlyErrors.set(!onlyErrors())">
+            <label class="form-check-label" for="only-errors">Solo errores</label>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0 small">
+            <thead>
+              <tr><th>Fecha</th><th>Evento</th><th>Usuario</th><th>IP</th><th>Detalle</th></tr>
+            </thead>
+            <tbody>
+              @for (e of visibleEvents(); track $index) {
+                <tr [class.table-danger]="isError(e)" data-testid="event-row">
+                  <td class="text-nowrap">{{ e.time | date: 'dd/MM HH:mm:ss' }}</td>
+                  <td>{{ eventLabel(e.type) }}</td>
+                  <td>{{ e.username ?? '—' }}</td>
+                  <td>{{ e.ipAddress ?? '—' }}</td>
+                  <td>{{ e.error ?? '' }}</td>
+                </tr>
+              } @empty {
+                <tr><td colspan="5" class="pa-muted text-center py-3">No hay eventos en este periodo.</td></tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    }
+  </div>
+</section>

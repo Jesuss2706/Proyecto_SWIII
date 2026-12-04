@@ -76,5 +76,13 @@ export const routes: Routes = [
       ),
     title: 'Agendadores — Piedra Azul',
   },
+  {
+    // Admin: monitoreo (salud del backend + actividad del login centralizado)
+    path: 'admin/monitoreo',
+    canActivate: [roleGuard('Admin')],
+    loadComponent: () =>
+      import('./pages/admin-monitoreo/admin-monitoreo.component').then((m) => m.AdminMonitoreoComponent),
+    title: 'Monitoreo — Piedra Azul',
+  },
   { path: '**', redirectTo: '' },
 ];
