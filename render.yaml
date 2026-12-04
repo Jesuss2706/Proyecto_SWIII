@@ -68,6 +68,9 @@ services:
       # URL del front (sin "/" al final): solo él puede llamar la API
       - key: CORS_ORIGINS
         sync: false
+      # ---- Monitoreo ----
+      - key: LOG_LEVEL
+        value: info
 
   # ---------------------------------------------------------------- Frontend (Angular)
   - type: web

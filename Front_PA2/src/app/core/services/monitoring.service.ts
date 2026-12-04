@@ -13,7 +13,7 @@ export class MonitoringService {
     return this.http.get<MonitoringOverview>(`${this.base}/overview`);
   }
 
-  loginEvents(days = 7, max = 200) {
+  loginEvents(days = 7, max = 1000) {
     const params = new HttpParams().set('days', days).set('max', max);
     return this.http.get<LoginEventsReport>(`${this.base}/login-events`, { params });
   }

@@ -25,6 +25,12 @@ check "Backend /health responde ok" \
   bash -c "curl -fsS --max-time 60 '$BACK_URL/health' | grep -q '\"status\":\"ok\"'"
 check "Backend exige token en rutas protegidas (401)" \
   bash -c "[ \"\$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 '$BACK_URL/api/appointments')\" = 401 ]"
+check "Backend /health/ready: base de datos y Keycloak conectados" \
+  bash -c "curl -fsS --max-time 60 '$BACK_URL/health/ready' | grep -q '\"status\":\"ok\"'"
+check "Backend devuelve X-Request-Id (correlation ID de los logs)" \
+  bash -c "curl -s -D - -o /dev/null --max-time 60 '$BACK_URL/health/live' | grep -qi '^x-request-id:'"
+check "Backend expone métricas Prometheus" \
+  bash -c "curl -fsS --max-time 60 '$BACK_URL/metrics' | grep -q 'http_requests_total'"
 check "Keycloak publica el realm piedraazul" \
   bash -c "curl -fsS --max-time 60 '$AUTH_URL/realms/piedraazul/.well-known/openid-configuration' | grep -q '\"issuer\"'"
 check "Keycloak permite al front (CORS)" \

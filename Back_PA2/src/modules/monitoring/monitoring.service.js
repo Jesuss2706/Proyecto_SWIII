@@ -11,6 +11,16 @@ const { readiness } = require('./health.service');
 const { register } = require('../../shared/metrics');
 
 const MAX_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+// Los días del gráfico se cuentan en hora de Colombia (no en UTC): un login a las 8 p. m.
+// cuenta para ese día y no para el siguiente. 'en-CA' da el formato YYYY-MM-DD.
+const localDay = new Intl.DateTimeFormat('en-CA', {
+  timeZone: process.env.APP_TIMEZONE || 'America/Bogota',
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+});
 
 async function metricValues(name) {
   const metric = register.getSingleMetric(name);
@@ -50,7 +60,7 @@ function summarize(events) {
 
   for (const e of events) {
     counts[e.type] = (counts[e.type] || 0) + 1;
-    const day = isoDate(new Date(e.time));
+    const day = localDay.format(new Date(e.time));
     byDay[day] ??= { date: day, logins: 0, errors: 0 };
 
     if (e.type === 'LOGIN') {
@@ -86,7 +96,10 @@ function summarize(events) {
   };
 }
 
-async function loginEvents({ days = 7, max = 200 } = {}) {
+// La tabla del panel muestra solo los más recientes; el resumen usa todos los consultados.
+const TABLE_EVENTS = 100;
+
+async function loginEvents({ days = 7, max = 1000 } = {}) {
   const d = Number(days);
   const m = Number(max);
   if (!Number.isInteger(d) || d < 1 || d > MAX_DAYS) {
@@ -96,12 +109,16 @@ async function loginEvents({ days = 7, max = 200 } = {}) {
     throw new BadRequestError('max debe ser un entero entre 1 y 1000');
   }
 
-  const from = new Date();
-  from.setUTCDate(from.getUTCDate() - (d - 1));
-  const raw = await auth.getLoginEvents({ dateFrom: isoDate(from), max: m });
+  // Ventana móvil: las últimas d × 24 horas. Keycloak interpreta dateFrom (YYYY-MM-DD) en la
+  // zona horaria de SU servidor, así que se le pide un día de margen y aquí se filtra exacto
+  // por hora. Así funciona igual en local (Colombia) y en Render (UTC).
+  const cutoff = Date.now() - d * DAY_MS;
+  const raw = (await auth.getLoginEvents({ dateFrom: isoDate(new Date(cutoff - DAY_MS)), max: m })).filter(
+    (e) => e.time >= cutoff
+  );
 
   // Solo lo que se muestra en el panel (sin ids internos de sesión).
-  const events = raw.map((e) => ({
+  const events = raw.slice(0, TABLE_EVENTS).map((e) => ({
     time: new Date(e.time).toISOString(),
     type: e.type,
     username: e.details?.username || null,
@@ -111,7 +128,7 @@ async function loginEvents({ days = 7, max = 200 } = {}) {
     error: e.error || null,
   }));
 
-  return { days: d, from: isoDate(from), summary: summarize(raw), events };
+  return { days: d, from: new Date(cutoff).toISOString(), summary: summarize(raw), events };
 }
 
 module.exports = { overview, loginEvents, summarize };
