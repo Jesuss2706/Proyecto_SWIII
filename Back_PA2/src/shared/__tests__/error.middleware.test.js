@@ -1,13 +1,14 @@
 const errorMiddleware = require('../middlewares/error.middleware');
 const { NotFoundError, BadRequestError, ForbiddenError } = require('../errors');
 const { mockRes, mockReq } = require('./helpers');
+const logger = require('../logger');
 
 describe('error.middleware', () => {
   let consoleSpy;
   const next = jest.fn();
 
   beforeEach(() => {
-    consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    consoleSpy = jest.spyOn(logger, 'error').mockImplementation(() => undefined);
   });
 
   afterEach(() => {
@@ -34,7 +35,7 @@ describe('error.middleware', () => {
     expect(res.status).toHaveBeenCalledWith(code);
   });
 
-  it('no escribe en consola los errores esperados (4xx)', () => {
+  it('no registra como error los errores esperados (4xx)', () => {
     errorMiddleware(new BadRequestError('mal'), mockReq(), mockRes(), next);
 
     expect(consoleSpy).not.toHaveBeenCalled();
@@ -48,7 +49,19 @@ describe('error.middleware', () => {
 
     expect(res.status).toHaveBeenCalledWith(500);
     expect(res.json).toHaveBeenCalledWith({ error: 'boom' });
-    expect(consoleSpy).toHaveBeenCalledWith(err);
+    expect(consoleSpy).toHaveBeenCalledWith({ err }, 'Error no controlado');
+  });
+
+  it('usa el logger de la petición (req.log) y devuelve el requestId en los 500', () => {
+    const res = mockRes();
+    const reqLog = { error: jest.fn() };
+    const err = new Error('boom');
+
+    errorMiddleware(err, { ...mockReq(), id: 'abc-123', log: reqLog }, res, next);
+
+    expect(reqLog.error).toHaveBeenCalledWith({ err }, 'Error no controlado');
+    expect(consoleSpy).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith({ error: 'boom', requestId: 'abc-123' });
   });
 
   it('usa un mensaje genérico si el error no trae mensaje', () => {

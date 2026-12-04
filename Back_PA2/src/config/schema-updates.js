@@ -1,5 +1,6 @@
 const { DataTypes } = require('sequelize');
 const sequelize = require('./db');
+const logger = require('../shared/logger');
 
 // sequelize.sync() crea las tablas que faltan pero no agrega columnas nuevas a
 // tablas que ya existen. Aquí se agregan, una sola vez, las columnas que se han
@@ -21,7 +22,7 @@ async function applySchemaUpdates() {
     for (const [name, definition] of Object.entries(columns)) {
       if (!existing[name]) {
         await qi.addColumn(table, name, definition);
-        console.log(`Columna agregada: ${table.schema}.${table.tableName}.${name}`);
+        logger.info(`Columna agregada: ${table.schema}.${table.tableName}.${name}`);
       }
     }
   }

@@ -22,6 +22,14 @@ module.exports = {
     .filter(Boolean),
   // Commit desplegado (Render lo inyecta solo). El pipeline lo usa para verificar el despliegue.
   version: process.env.RENDER_GIT_COMMIT || process.env.APP_VERSION || 'local',
+  nodeEnv: process.env.NODE_ENV || 'development',
+  // ---- Monitoreo ----
+  log: {
+    // trace | debug | info | warn | error | fatal | silent (en las pruebas: silent)
+    level: process.env.LOG_LEVEL || (process.env.NODE_ENV === 'test' ? 'silent' : 'info'),
+  },
+  // Si se define, /metrics exige "Authorization: Bearer <METRICS_TOKEN>".
+  metricsToken: process.env.METRICS_TOKEN,
   keycloak: {
     url: process.env.KEYCLOAK_URL || 'http://localhost:8080',
     realm: process.env.KEYCLOAK_REALM || 'piedraazul',

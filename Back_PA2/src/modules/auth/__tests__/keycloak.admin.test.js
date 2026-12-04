@@ -202,3 +202,52 @@ describe('keycloak.admin.createUser', () => {
     });
   });
 });
+
+
+describe('keycloak.admin.getLoginEvents', () => {
+  beforeEach(() => {
+    global.fetch = jest.fn();
+  });
+  afterEach(() => {
+    delete global.fetch;
+  });
+
+  it('consulta los eventos de login del realm con el token del service account', async () => {
+    const events = [{ type: 'LOGIN', time: 1 }];
+    fetch
+      .mockResolvedValueOnce(reply(200, { access_token: 'tok' }))
+      .mockResolvedValueOnce(reply(200, events));
+    const { getLoginEvents, LOGIN_EVENT_TYPES } = loadModule();
+
+    await expect(getLoginEvents({ dateFrom: '2026-12-01', max: 50 })).resolves.toEqual(events);
+
+    const [url, options] = fetch.mock.calls[1];
+    const parsed = new URL(url);
+    expect(`${parsed.origin}${parsed.pathname}`).toBe(`${ADMIN_API}/events`);
+    expect(parsed.searchParams.get('dateFrom')).toBe('2026-12-01');
+    expect(parsed.searchParams.get('max')).toBe('50');
+    expect(parsed.searchParams.getAll('type')).toEqual(LOGIN_EVENT_TYPES);
+    expect(options.headers.Authorization).toBe('Bearer tok');
+  });
+
+  it("si falta el permiso, explica que hay que dar el rol 'view-events'", async () => {
+    fetch
+      .mockResolvedValueOnce(reply(200, { access_token: 'tok' }))
+      .mockResolvedValueOnce(reply(403));
+    const { getLoginEvents } = loadModule();
+
+    await expect(getLoginEvents({ dateFrom: '2026-12-01' })).rejects.toMatchObject({
+      statusCode: 502,
+      message: expect.stringContaining('view-events'),
+    });
+  });
+
+  it('responde 502 ante otros fallos de Keycloak', async () => {
+    fetch
+      .mockResolvedValueOnce(reply(200, { access_token: 'tok' }))
+      .mockResolvedValueOnce(reply(500));
+    const { getLoginEvents } = loadModule();
+
+    await expect(getLoginEvents({ dateFrom: '2026-12-01' })).rejects.toMatchObject({ statusCode: 502 });
+  });
+});

@@ -15,7 +15,7 @@ const crypto = require('crypto');
 const jwt = require('jsonwebtoken');
 const request = require('supertest');
 
-// ---- Llaves de prueba que reemplazan a las de Keycloak ----
+// ---- si ocurre un error inesperado responde 500 sin romper el servidorLlaves de prueba que reemplazan a las de Keycloak ----
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const PUBLIC_PEM = publicKey.export({ type: 'spki', format: 'pem' });
 
@@ -169,14 +169,13 @@ describe('Componente: API del reporte de citas (Express + auth + rutas + control
     });
 
     it('si ocurre un error inesperado responde 500 sin romper el servidor', async () => {
-      const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
       reportService.monthlyByProfessional.mockRejectedValue(new Error('Falló la BD'));
 
       const res = await request(app).get(`${REPORT_URL}?year=2025`).set(auth('Professional'));
 
       expect(res.status).toBe(500);
-      expect(res.body).toEqual({ error: 'Falló la BD' });
-      errorSpy.mockRestore();
+      // El requestId permite buscar el error en los logs (es el mismo de la cabecera).
+      expect(res.body).toEqual({ error: 'Falló la BD', requestId: res.headers['x-request-id'] });
     });
   });
 

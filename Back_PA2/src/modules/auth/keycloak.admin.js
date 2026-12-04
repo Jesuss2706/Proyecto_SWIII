@@ -1,5 +1,6 @@
 const env = require('../../config/env');
 const { BadRequestError, AppError } = require('../../shared/errors');
+const logger = require('../../shared/logger');
 
 const { url, realm, adminClientId, adminClientSecret } = env.keycloak;
 const ADMIN_API = `${url}/admin/realms/${realm}`;
@@ -85,7 +86,7 @@ async function createUser({ username, email, firstName, lastName, password, role
   }
   if (res.status !== 201) {
     const detail = await res.text();
-    console.error('Keycloak createUser falló:', res.status, detail);
+        logger.error({ status: res.status, detail }, 'Keycloak createUser falló');
     throw new AppError('No fue posible crear la cuenta en Keycloak', 502);
   }
 
@@ -101,4 +102,40 @@ async function createUser({ username, email, firstName, lastName, password, role
   }
 }
 
-module.exports = { createUser };
+// Tipos de evento de usuario relacionados con el login que se monitorean.
+const LOGIN_EVENT_TYPES = [
+  'LOGIN',
+  'LOGIN_ERROR',
+  'LOGOUT',
+  'LOGOUT_ERROR',
+  'REGISTER',
+  'REGISTER_ERROR',
+  'CODE_TO_TOKEN_ERROR',
+  'REFRESH_TOKEN_ERROR',
+];
+
+/**
+ * Eventos de login guardados por Keycloak (Realm settings > Events > User events).
+ * Necesita que el realm tenga "Save events" activado y que el service account de
+ * piedraazul-backend tenga el rol 'view-events' de realm-management.
+ * @param {{ dateFrom: string, max?: number }} params dateFrom en formato YYYY-MM-DD
+ */
+async function getLoginEvents({ dateFrom, max = 200 }) {
+  const token = await getAdminToken();
+  const query = new URLSearchParams({ dateFrom, first: '0', max: String(max) });
+  LOGIN_EVENT_TYPES.forEach((t) => query.append('type', t));
+
+  const res = await fetch(`${ADMIN_API}/events?${query}`, { headers: authHeaders(token) });
+  if (res.status === 403) {
+    throw new AppError(
+      "El cliente piedraazul-backend necesita el rol 'view-events' de realm-management (Service accounts roles)",
+      502
+    );
+  }
+  if (!res.ok) {
+    throw new AppError('No fue posible consultar los eventos de login en Keycloak', 502);
+  }
+  return res.json();
+}
+
+module.exports = { createUser, getLoginEvents, LOGIN_EVENT_TYPES };
